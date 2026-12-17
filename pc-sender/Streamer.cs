@@ -161,7 +161,7 @@ public sealed class Streamer : IDisposable
         {
             "-hide_banner", "-loglevel", "warning", "-nostats",
             "-f", "lavfi", "-i", $"ddagrab=output_idx={o.MonitorIndex}:framerate={o.Fps}:draw_mouse=1",
-            "-thread_queue_size", "1024", "-f", "f32le", "-ar", "48000", "-ac", "2", "-i", "pipe:0",
+            "-f", "f32le", "-ar", "48000", "-ac", "2", "-i", "pipe:0",
             "-map", "0:v:0", "-map", "1:a:0",
             "-vf", vf,
         };
