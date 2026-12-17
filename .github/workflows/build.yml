@@ -1,0 +1,74 @@
+name: Build PC Cast
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tv:
+    name: Android TV (APK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Build debug APK
+        run: gradle -p tv-receiver assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tv-apk
+          path: tv-receiver/app/build/outputs/apk/debug/app-debug.apk
+
+  pc:
+    name: Windows (PcCast.exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish single-file exe
+        run: dotnet publish pc-sender/PcCast.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pc-exe
+          path: out/PcCast.exe
+
+  release:
+    name: Publish release
+    needs: [tv, pc]
+    if: ${{ always() && (needs.tv.result == 'success' || needs.pc.result == 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+
+      - name: Publish to the "latest" release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: PC Cast (последняя сборка)
+          body: |
+            - app-debug.apk — приложение для Android TV
+            - PcCast.exe — программа для Windows
+          files: files/*
